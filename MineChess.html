@@ -18,12 +18,17 @@
             padding: 0;
             box-sizing: border-box;
         }
+        html, body {
+            width: 100%;
+            overflow-x: hidden;   /* 防止 QQ 浏览器等移动端浏览器横向溢出 */
+        }
         body {
             display: flex;
             justify-content: center;
             align-items: safe center;   /* 内容超高时不会被截顶，可向下滚动 */
             min-height: 100vh;
-            padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+            /* 四面 safe-area，避免被刘海/工具栏/全屏模式遮挡 */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right, 8px) env(safe-area-inset-bottom) env(safe-area-inset-left, 8px);
             background: linear-gradient(135deg, #2c3e50 0%, #4a6278 100%);
             font-family: "Microsoft YaHei", "SimHei", sans-serif;
             -webkit-tap-highlight-color: transparent;   /* 去掉移动端点击高亮 */
@@ -32,6 +37,9 @@
         .game-container {
             text-align: center;
             padding: 20px;
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
         }
         h1 {
             color: #f5deb3;
@@ -1395,9 +1403,70 @@
             ctx.restore();
         }
 
+        // ==================== 绘制待开始状态：地雷规则展示 ====================
+        function drawIdleRules() {
+            if (gameStatus !== 'idle') return;
+            ctx.save();
+            // 1. 半透明深色遮罩
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            // 2. 规则面板
+            const bw = Math.min(canvas.width - 40, 500);
+            const bh = 440;
+            const bx = canvas.width / 2 - bw / 2;
+            const by = Math.round((canvas.height - bh) / 2);
+            // 阴影
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.fillRect(bx + 6, by + 8, bw, bh);
+            // 底板渐变
+            const grd = ctx.createLinearGradient(bx, by, bx, by + bh);
+            grd.addColorStop(0, '#fff8e7');
+            grd.addColorStop(1, '#f5deb3');
+            ctx.fillStyle = grd;
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.strokeStyle = '#8b6914';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(bx, by, bw, bh);
+
+            // 3. 标题
+            ctx.fillStyle = '#c0392b';
+            ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('💣 地雷特殊规则', canvas.width / 2, by + 35);
+
+            // 4. 规则列表
+            const rules = [
+                { title: '车 / 马 / 炮 攻击雷 → 双双自爆', desc: '攻方棋子与雷同归于尽，两个位置同时清空' },
+                { title: '兵 / 卒 攻击雷 → 正常吃雷', desc: '兵卒存活并占领雷的位置，不会自爆' },
+                { title: '雷无法移动', desc: '地雷不能被选中、不能走棋，永远守在初始位置' },
+                { title: '雷可以正常别马腿', desc: '雷是真实棋子占位，马经过时会被正常别住' },
+                { title: '炮不能越过雷攻击', desc: '炮遇到雷直接整条方向阻断，雷也不能当炮架' },
+            ];
+            ctx.textAlign = 'left';
+            const startY = by + 85;
+            const lineH = 58;
+            rules.forEach((rule, i) => {
+                const y = startY + i * lineH;
+                ctx.fillStyle = '#5a3d1f';
+                ctx.font = 'bold 16px "Microsoft YaHei", sans-serif';
+                ctx.fillText('• ' + rule.title, bx + 24, y);
+                ctx.fillStyle = '#6b5a3e';
+                ctx.font = '13px "Microsoft YaHei", sans-serif';
+                ctx.fillText(rule.desc, bx + 40, y + 22);
+            });
+
+            // 5. 底部提示
+            ctx.fillStyle = '#8b6914';
+            ctx.font = '15px "Microsoft YaHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('（点击下方『▶ 开始对局』即可开始）', canvas.width / 2, by + bh - 22);
+            ctx.restore();
+        }
+
         // ==================== 绘制游戏结束遮罩与胜负横幅 ====================
         function drawGameOverBanner() {
-            if (gameStatus === 'playing') return;
+            if (gameStatus === 'playing' || gameStatus === 'idle') return;
             ctx.save();
             // 1. 半透明深色遮罩
             ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
@@ -1617,6 +1686,7 @@
             drawValidMoveMarkers();       // 3. 选中棋子的合法落点绿点
             drawAllPieces();              // 4. 所有棋子（画在最上层，不被盖住）
             drawStatusHint();
+            drawIdleRules();              // 5. 待开始时显示地雷规则
             drawGameOverBanner();
         }
 
